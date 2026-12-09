@@ -43,12 +43,30 @@ final class VariableRegex implements VariableRegexInterface
 
     private function assertRegexNoCapture(): void
     {
-        $string = $this->regex->__toString();
-        if (strpos($string, '(') !== false) {
+        $string = $this->regex->noDelimiters();
+        if (! str_contains($string, '(')) {
+            return;
+        }
+        $hasCapture = (bool) preg_match(
+            '~
+                (?:
+                    \(\?\(
+                  | \[ [^\]\\\\]* (?: \\\\ . [^\]\\\\]* )* \]
+                  | \\\\ .
+                ) (*SKIP)(*FAIL) |
+                \(
+                (?!
+                    \? (?! <(?![!=]) | P< | \' )
+                  | \*
+                )
+            ~x',
+            $string
+        );
+        if ($hasCapture) {
             throw new UnexpectedValueException(
                 sprintf(
                     'Provided expression `%s` contains capture groups',
-                    $string
+                    $this->regex->__toString()
                 )
             );
         }

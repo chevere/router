@@ -23,16 +23,20 @@ use Chevere\Router\Exceptions\MiddlewareNotFoundException;
 use Chevere\Router\Exceptions\VariableNotFoundException;
 use Chevere\Router\Interfaces\EndpointInterface;
 use Chevere\Router\Routes;
+use Chevere\Router\Exceptions\NotFoundException;
 use Chevere\Tests\src\ControllerNoParameters;
+use Chevere\Tests\src\ControllerWithEnumParameter;
 use Chevere\Tests\src\ControllerWithParameters;
 use Chevere\Tests\src\ControllerWithParameterWithoutAttribute;
 use Chevere\Tests\src\MiddlewareOne;
 use Chevere\Tests\src\MiddlewareTwo;
 use Chevere\Tests\src\TestControllerSupportedParameters;
 use InvalidArgumentException;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use function Chevere\Action\getParameters;
+use function Chevere\Parameter\enum;
 use function Chevere\Parameter\float;
 use function Chevere\Parameter\int;
 use function Chevere\Parameter\string;
@@ -405,5 +409,37 @@ final class FunctionsTest extends TestCase
             ['/^\d*\.?\d*$/', float()],
             [StringParameterInterface::PATTERN_DEFAULT, string()],
         ];
+    }
+    public function testEnumParameterRejectsPartialMatch(): void
+    {
+        $parameter = enum('frame', 'file', 'thumb', 'medium');
+        $this->assertSame('file', $parameter('file'));
+        $this->expectException(InvalidArgumentException::class);
+        $parameter('xxfilexx');
+    }
+
+    public function testEnumVariableRegexRejectsPartialMatch(): void
+    {
+        $parameter = enum('frame', 'file', 'thumb', 'medium');
+        $variableRegex = parameterToVariableRegex($parameter);
+        $regex = '#^' . $variableRegex->noDelimiters() . '$#';
+        $this->assertSame(1, preg_match($regex, 'file'));
+        $this->assertSame(0, preg_match($regex, 'xxfilexx'));
+    }
+
+    public function testEnumRouteRejectsPartialMatch(): void
+    {
+        $router = router(
+            routes(
+                route(
+                    path: '/image/{size}',
+                    GET: ControllerWithEnumParameter::class
+                )
+            )
+        );
+        $routed = $router->getRouted(new ServerRequest('GET', '/image/file'));
+        $this->assertSame(['size' => 'file'], $routed->return());
+        $this->expectException(NotFoundException::class);
+        $router->getRouted(new ServerRequest('GET', '/image/xxfilexx'));
     }
 }

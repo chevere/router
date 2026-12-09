@@ -39,7 +39,9 @@ final class Path implements PathInterface
         private string $route
     ) {
         $std = new StrictStd();
-        $this->data = $std->parse($this->route)[0]; // @phpstan-ignore-line
+        /** @var array<int, string|array{string, string}> $data */
+        $data = $std->parse($this->route)[0];
+        $this->data = $data;
         $dataGenerator = new DataGenerator();
 
         try {

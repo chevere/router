@@ -32,6 +32,26 @@ final class VariableRegexTest extends TestCase
         new VariableRegex('te(s)t');
     }
 
+    public function testConstructNamedCaptureGroup(): void
+    {
+        $this->expectException(UnexpectedValueException::class);
+        new VariableRegex('te(?<name>s)t');
+    }
+
+    public function testConstructNonCapturingGroup(): void
+    {
+        $strings = [
+            '(?:frame|file|thumb|medium)',
+            'te\\(s\\)t',
+            '[()]+',
+            'a(?=b)',
+        ];
+        foreach ($strings as $string) {
+            $variableRegex = new VariableRegex($string);
+            $this->assertSame($string, $variableRegex->__toString());
+        }
+    }
+
     public function testConstructWithAnchorStart(): void
     {
         $this->expectException(InvalidArgumentException::class);
